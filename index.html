@@ -146,6 +146,7 @@ button{border-radius:6px}
     <label for="ff">صورة (اختياري)</label>
     <input type="file" id="ff" accept="image/*">
     <img class="prev" id="pv" alt="معاينة الصورة">
+    <div id="ts" style="margin-top:18px;display:flex;justify-content:center"></div>
     <button type="button" class="go" id="go">إرسال التهنئة</button>
     <p class="msg" id="st" role="status" aria-live="polite"></p>
   </section>
@@ -156,7 +157,9 @@ button{border-radius:6px}
 <script>
 // عدّل الاسم والعمر والتاريخ هنا، أو مرّرها بالرابط: ?name=Rex&age=25&date=12-25
 // HOOK: ضع هنا رابط الـ Worker (أو رابط الويب هوك مباشرة، لكنه يصير ظاهر للجميع)
-var HOOK="https://discord.com/api/webhooks/1583630640358621305/6o0xUtdrtBPiVvAWSnIicKkxBPqAowlcoTW8fJs756l2fhlPknMFfUSlCt1UEfqAimoF";
+var HOOK="";
+// SITEKEY: مفتاح الموقع من Cloudflare Turnstile (Site key)
+var SITEKEY="";
 var CFG={name:"محمد القحطاني",age:19,month:12,day:23};
 (function(){
   try{
@@ -258,6 +261,9 @@ document.getElementById("boom").addEventListener("click",function(){
 });
 setTimeout(function(){burst(innerWidth/2,innerHeight*.3,90)},500);
 
+var tsId=null;
+window.tsReady=function(){if(SITEKEY&&window.turnstile)tsId=turnstile.render("#ts",{sitekey:SITEKEY,theme:"dark"});};
+
 /* إرسال التهنئة للديسكورد */
 (function(){
   var $=function(i){return document.getElementById(i)},file=$("ff"),pv=$("pv"),st=$("st"),go=$("go"),blob=null;
@@ -281,12 +287,15 @@ setTimeout(function(){burst(innerWidth/2,innerHeight*.3,90)},500);
     var msg=$("fm").value.trim(),nm=$("fn").value.trim()||"مجهول";
     if(!msg&&!blob){say("اكتب رسالة أو ارفق صورة","bad");return;}
     if(!HOOK){say("الإرسال غير مفعّل بعد","bad");return;}
+    var tok="";
+    if(SITEKEY){tok=(window.turnstile&&tsId!==null)?turnstile.getResponse(tsId):"";if(!tok){say("أكّد إنك مو روبوت أول","bad");return;}}
     try{if(Date.now()-(+localStorage.getItem("lastSend")||0)<60000){say("انتظر دقيقة قبل إرسال تهنئة ثانية","bad");return;}}catch(e){}
     var embed={title:"تهنئة جديدة 🎉",description:msg||"(صورة فقط)",color:0xff5d8f,author:{name:nm},timestamp:new Date().toISOString()};
     if(blob)embed.image={url:"attachment://photo.jpg"};
     var fd=new FormData();
     fd.append("payload_json",JSON.stringify({embeds:[embed],allowed_mentions:{parse:[]}}));
     if(blob)fd.append("files[0]",blob,"photo.jpg");
+    if(tok)fd.append("cf-turnstile-response",tok);
     go.disabled=true;say("جاري الإرسال...");
     fetch(HOOK,{method:"POST",body:fd}).then(function(r){
       if(!r.ok)throw new Error(r.status);
@@ -294,9 +303,10 @@ setTimeout(function(){burst(innerWidth/2,innerHeight*.3,90)},500);
       try{localStorage.setItem("lastSend",Date.now());}catch(e){}
       $("fm").value="";file.value="";blob=null;pv.style.display="none";
       burst(innerWidth/2,innerHeight*.5,100);
-    }).catch(function(){say("ما انرسلت، جرّب مرة ثانية","bad");}).then(function(){go.disabled=false;});
+    }).catch(function(){say("ما انرسلت، جرّب مرة ثانية","bad");}).then(function(){go.disabled=false;try{if(tsId!==null)turnstile.reset(tsId);}catch(e){}});
   });
 })();
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=tsReady" async defer></script>
 </body>
 </html>
