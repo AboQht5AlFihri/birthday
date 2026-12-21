@@ -28,6 +28,13 @@ export default {
       if (!vj.success || vj.hostname !== new URL(env.ALLOWED_ORIGIN).hostname)
         return new Response("captcha", { status: 403, headers: cors });
 
+      // حد الإرسال: تهنئة وحدة كل دقيقة لكل شخص (يحتاج KV باسم RL، اختياري)
+      if (env.RL) {
+        const k = "rl:" + (req.headers.get("CF-Connecting-IP") || "x");
+        if (await env.RL.get(k)) return new Response("slow down", { status: 429, headers: cors });
+        await env.RL.put(k, "1", { expirationTtl: 60 });
+      }
+
       const p = JSON.parse(inc.get("payload_json"));
       const e = (p.embeds && p.embeds[0]) || {};
       const out = new FormData();
